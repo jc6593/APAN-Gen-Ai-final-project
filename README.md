@@ -1,113 +1,142 @@
 # ReviewLens
 
-**Evidence-backed Voice-of-Customer intelligence for laptop product teams**
+**Evidence-grounded Voice-of-Customer intelligence for laptop product teams**
+*APAN 5560 · Applied Generative AI · Group 10*
 
-ReviewLens turns a frozen cohort of customer reviews into prioritized product
-findings and keeps every finding connected to an exact, source-verified quote.
-It is designed for product managers who need to move from scattered anecdotes
-to an auditable product brief.
+ReviewLens converts customer reviews into **prioritized, source-linked product findings**. It shows which strengths and concerns recur within a fixed review sample, how many **distinct reviews** support each finding, and the exact customer quotations behind it. Findings that cannot be safely mapped to a business category remain visible rather than being forced into a conclusion.
 
-ReviewLens is **not** a shopping recommender, a market-wide product ranking, or
-an unrestricted review chatbot. The demo answers a narrower and more defensible
-question: *What product issues and strengths appear in this fixed review
-cohort, and what evidence supports each conclusion?*
+**Scope:** a research and decision-support demo—not a shopping recommender, automatic product-improvement recommender, market-wide ranking, or real-time inference service.
 
-## Product experience
+![ReviewLens product report showing ranked findings, review counts and abstained signals](docs/assets/reviewlens_product_report.jpg)
 
-The v2 demo supports this workflow:
+## Start here — run the demo
 
-1. Choose one of twelve featured laptop product families across seven brands
-   and three operating systems.
-2. Review its sample, coverage, and evidence-backed executive brief.
-3. Rank product findings by the number of distinct supporting reviews.
-4. Open any finding to inspect the exact quotes, review IDs, and ratings.
-5. Inspect verified signals that the system deliberately did not force into the
-   business taxonomy.
-6. Compare any pair on equal frozen 20-review cohorts. The comparison aligns
-   the same issue dimensions, separates strengths from friction, summarizes
-   only material two-review gaps, and links every signal back to evidence.
+The repository includes the **precomputed, hash-verified `demo_bundle_v2/`**. **No model weights, Apple Silicon, Amazon review downloads, or LLM inference are required to view the web demo.** Docker is the simplest way to try it.
 
-The twelve featured cases are:
-
-- Acer Aspire 5 Slim Laptop — benchmark source product
-- Apple MacBook Air M2 (2022) and MacBook Pro 16 (2021)
-- Microsoft Surface Laptop 3 and Surface Laptop Studio
-- HP 14 Ryzen 5
-- ASUS E410 and ROG Strix SCAR 17
-- Dell Inspiron 13 5000 2-in-1
-- Acer Chromebook Spin 13 Convertible
-- Lenovo IdeaPad G50 and B50 Business
-
-The six established cases retain their frozen 30-review reports; six additional
-cases use frozen 20-review reports. Every head-to-head comparison recomputes
-support on the same first 20 selected reviews per product. The Acer Aspire 5
-supplied the domain-development and internal-evaluation setting, but its display
-cohort was not separately evaluated. The other eleven products are transfer
-demonstrations; product-specific accuracy has not been established for them.
-
-## Why this is more than an off-the-shelf prompt
-
-ReviewLens adds a reproducible evidence and decision layer around local language
-models:
-
-- A fine-tuned Qwen3-1.7B Layer 1 supplies laptop aspect clues.
-- Qwen3-4B extracts atomic observations before assigning business labels.
-- Deterministic Python checks require an exact quote, valid source location,
-  and consistent offsets.
-- Constrained normalization maps only supported observations into a frozen
-  laptop taxonomy; unsafe mappings remain explicitly `unmapped`.
-- Findings are merged and ranked by distinct supporting reviews rather than by
-  raw model mentions.
-- Every run is fingerprinted and resumable, and stale or tampered caches fail
-  closed.
-- A small, hash-verified demo bundle separates expensive local inference from
-  the portable API and interface.
-
-```text
-Amazon review
-    ↓
-Layer 1 aspect clues
-    ↓
-Atomic observation extraction
-    ↓
-Exact-quote and location validation
-    ↓
-Constrained taxonomy mapping or explicit abstention
-    ↓
-Review-level aggregation → evidence-backed report → FastAPI / web demo
+```bash
+git clone https://github.com/jc6593/APAN-Gen-Ai-final-project.git
+cd APAN-Gen-Ai-final-project
+docker build -t reviewlens .
+docker run --rm --name reviewlens-web -p 8000:8000 reviewlens
 ```
 
-## Architecture
+Once the server starts, open:
 
-The project deliberately separates two runtime profiles.
+- **[ReviewLens dashboard](http://localhost:8000/)** — browse products, inspect findings, compare two laptops
+- **[Interactive API documentation](http://localhost:8000/docs)** — FastAPI / Swagger UI
+- **[Health endpoint](http://localhost:8000/health)** — serving and bundle metadata
 
-### Offline precomputation (Apple Silicon / local MLX)
+The links above are **local addresses**; start the container on your own machine first. Stop it with `Ctrl+C`. The expected health metadata includes `featured_laptops_v2` and `product_count: 12`.
 
-The batch pipeline loads Layer 1 once, completes all twelve products, releases it,
-then loads Layer 2 once. This keeps only one model family resident at a time and
-is appropriate for the 24 GB M4 Pro development machine. It writes immutable,
-fingerprinted product runs and then creates the portable `demo_bundle_v2/`.
+<details>
+<summary><strong>Alternative: run the API without Docker</strong></summary>
 
-Pinned models:
+Requires Python and the small serving dependencies, **not** the MLX models:
 
-- Layer 1: `Qwen/Qwen3-1.7B-MLX-4bit`
-- Layer 2: `mlx-community/Qwen3-4B-Instruct-2507-4bit`
+```bash
+python -m pip install -r requirements-api.txt
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
 
-The exact Hugging Face revisions are frozen in
-`configs/demo/featured_laptops_v2.json`. Layer 1 also requires the existing
-local adapter and checkpoint under `outputs/adapters/reviewlens_layers16/`.
+The default bundle is `demo_bundle_v2/`. Set `REVIEWLENS_BUNDLE_DIR` explicitly only if intentionally serving a different bundle.
 
-### Portable serving (FastAPI / Docker)
+</details>
 
-The API serves only the precomputed, hash-bound bundle. It does not load MLX,
-Qwen weights, adapters, raw reviews, or model response traces. This makes the
-classroom deployment small enough to run on an ordinary instructor machine.
+## What the demo does
 
-## Quick start
+| Workflow | What to inspect |
+|---|---|
+| **Choose a product** | A frozen catalog of **12 laptop families** across **7 brands** and **3 operating systems**. |
+| **Product findings** | Strengths and frictions ranked by the number of *distinct supporting reviews*, not raw model mentions. |
+| **Source evidence** | Open a finding to inspect its original quote, review ID and rating. |
+| **Unmapped signals** | See source-verified observations the system did **not** force into a category. |
+| **Compare two products** | Compare any of **66 pairs** on aligned issue dimensions, using **20 frozen reviews per product**; positive and negative support are displayed separately. |
+| **Decision brief** | Copy a concise, evidence-linked summary for further human investigation. |
 
-Run commands from the repository root.
+The catalog contains **300 frozen demo reviews**: six products with 30 reviews and six with 20. Comparisons use the same 20-review prefix for each product, rather than comparing unequal sample sizes. They are **directional descriptions of convenience cohorts**, not head-to-head product-quality rankings.
 
-### 1. Run the portable test suite
+<details>
+<summary><strong>Additional screenshots: catalog and equal-sample product comparison</strong></summary>
+
+**Product catalog**
+![ReviewLens product catalog showing 12 laptop families and frozen review counts](docs/assets/reviewlens_catalog.jpg)
+
+**Acer Aspire 5 Slim vs. Apple MacBook Air M2 (2022)**
+![ReviewLens equal-sample comparison aligned on issue dimensions](docs/assets/reviewlens_comparison.jpg)
+
+</details>
+
+## Key quantitative results
+
+The final comparison uses a **locked, internal 15-review Acer cohort**. Evidence-first v1.5 is compared with the earlier one-stage **Layer 2 v3 baseline** on the same evaluation cohort.
+
+| Metric on the locked 15 reviews | One-stage v3 baseline | Evidence-first v1.5 | Change |
+|---|---:|---:|---:|
+| **Strict review-level finding precision** | 29/52 = **55.8%** | 23/30 = **76.7%** | **+20.9 percentage points** |
+| **Source evidence support (human-reviewed)** | 43/52 = **82.7%** | 30/30 = **100%** | **+17.3 percentage points** |
+| **Full-tuple recall** | 32/60 = **53.3%** | 25/60 = **41.7%** | **−7/60 (≈−11.7 pp)** |
+| **Review parse success** | 14/15 | 15/15 | +1 review |
+
+**Interpretation:** Evidence-first returned fewer findings, with a higher proportion judged correct and supported by their quoted source, **but it missed more independently annotated findings**. The project's predefined improvement gate **did not pass** because recall fell. The correct conclusion is a **precision–recall trade-off**, not universal superiority.
+
+**Why recall fell:** On those 15 reviews, 81 atomic observations survived deterministic checks; 33 were mapped and 48 remained unmapped. Human review found **23 appropriate abstentions** and **25 missed opportunities to map useful observations**.
+
+Separately, adapter fine-tuning of the 4-bit **Qwen3-1.7B** improved aspect-level micro-F1 from approximately **0.31 to 0.51** on **800 held-out SemEval laptop test sentences** (about **+0.20 absolute F1**). This is an aspect-extraction result, *not* the end-to-end Amazon finding precision above.
+
+**Evaluation limitations:** n=15 is a small, internal validation cohort from one laptop family; these numbers are descriptive, not statistical significance claims. The separate Acer display cohort and the other 11 transfer-product demos have **not** received equivalent independent accuracy evaluation.
+
+**Authoritative results and protocol:** [`final_evaluation.json`](docs/evaluation/final_evaluation.json) · [`selection_manifest.json`](docs/evaluation/selection_manifest.json) · [`run_manifest.json`](docs/evaluation/run_manifest.json) · [`completion_manifest.json`](docs/evaluation/completion_manifest.json) · [Evaluation README](docs/evaluation/README.md)
+
+## Method: evidence first, category second
+
+The earlier v3 baseline performed review-level extraction, categorization and interpretation in one generation. The final system separates the decisions:
+
+```text
+Customer review (title, body, source IDs)
+                 │
+                 ▼
+  Layer 1: 4-bit Qwen3-1.7B + fine-tuned adapter
+  Sentence-level aspect and sentiment clues
+                 │
+                 ▼
+  Layer 2: Qwen3-4B — atomic observation extraction
+  One observation + cited source quote; no category yet
+                 │
+                 ▼
+  Python: deterministic source verification
+  Exact quotation, title/body location and offsets
+                 │
+                 ▼
+  Layer 2: constrained normalization OR abstention
+  Fixed category/issue taxonomy; preserve original evidence
+                 │
+                 ▼
+  Python: deduplicate by review and aggregate
+  Prioritized findings + separately preserved unmapped signals
+                 │
+                 ▼
+  Frozen SHA-256 bundle → FastAPI / Docker / web dashboard
+```
+
+The crucial distinction is between **quotation integrity** and **semantic correctness**. Python establishes that an excerpt exists at the cited location and enforces structural and boundary rules; **a genuine quote does not by itself prove that the inferred category or sentiment is correct**. That is why the project reports separate human assessments of finding precision and source support, and retains an abstention path for ambiguous observations.
+
+An optional DeBERTa NLI diagnostic exists but is **advisory only**; it does not determine which claims are accepted in the final pipeline. The application does **not** use an external LLM API at serving time.
+
+For detailed design decisions and historical experiments, see [`EVIDENCE_FIRST.md`](EVIDENCE_FIRST.md). That document discusses earlier frozen development/holdout stages; **the final v1.5 result is the locked summary linked above**.
+
+## Data scope and reproducibility
+
+| Stage | Size | Purpose |
+|---|---:|---|
+| SemEval 2014 Laptop | 2,587 train / 457 validation / 800 test | Domain-adapt Layer 1 and evaluate aspect extraction. |
+| Amazon Reviews 2023 Electronics | **18,227,164 records screened** | Catalog discovery only; **not** 18.2M LLM inferences. |
+| Qualified laptop review pool | **549 reviews / 12 families** | Verified review availability after filtering and product-family selection. |
+| Frozen demo cohorts | **300 reviews** | Portable product dashboard and 66 comparisons. |
+| Locked Acer evaluation cohort | **15 reviews** | Internal baseline vs. Evidence-first comparison; different purpose from the demo. |
+
+Product families and model revisions are pinned in [`configs/demo/featured_laptops_v2.json`](configs/demo/featured_laptops_v2.json). The source repository deliberately excludes raw Amazon text, model weights, local adapters, and historical inference caches; the **serving bundle is shipped**. This separation lets a grader run the demo without reproducing time-consuming Apple Silicon inference.
+
+### Run portable tests (no model weights required)
 
 ```bash
 python -m pip install -r requirements-api.txt
@@ -120,19 +149,15 @@ python -m unittest \
 python -m compileall reviewlens_ef app noteboks/15_review_analysis.py
 ```
 
-These tests run from a lightweight repository clone and do not load an ML
-model. Developers who also have the ignored local datasets and historical
-outputs can run the complete test suite:
+These are the tests intended to run from a lightweight clone. The **complete** suite requires ignored raw/prepared datasets and some historical outputs, so it may fail in a clean checkout:
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-### 2. Build the featured demo bundle
+### Optional: regenerate the demo on the development machine
 
-Use the existing `reviewlens` environment on the Apple Silicon development
-machine. The two pinned models must already be available in the local Hugging
-Face cache.
+**Not required for grading the portable web app.** Requires Apple Silicon, the existing `reviewlens` MLX environment, both pinned Hugging Face model revisions, the locally trained Layer 1 adapter, and prepared source reviews.
 
 ```bash
 python noteboks/15_review_analysis.py \
@@ -141,199 +166,68 @@ python noteboks/15_review_analysis.py \
   --show 0
 ```
 
-The command is append-and-resume: rerunning it reuses valid ordered caches and
-processes only missing work. Do not pass `--limit` or `--force`. With the
-existing six products cached, only the six new 20-review products require model
-work. The resulting `demo_bundle_v2/manifest.json` binds every product report
-to a SHA-256 hash.
+This command appends/resumes compatible caches and exports `demo_bundle_v2/`. Avoid `--force` or `--limit` when rebuilding the frozen bundle. Incompatible caches are rejected using configuration fingerprints; the bundle manifest binds exported product reports to SHA-256 hashes.
 
-The verified v2 bundle is the API and Docker default. To serve a different
-bundle during development, set `REVIEWLENS_BUNDLE_DIR` explicitly:
+### Serving architecture
 
-```bash
-REVIEWLENS_BUNDLE_DIR=demo_bundle_v2 \
-  uvicorn app.main:app --host 0.0.0.0 --port 8000
-```
+**Offline:** sequential 4-bit MLX inference on an M4 Pro / 24 GB Mac loads Layer 1 and Layer 2 in separate stages.
+**Online:** Python 3.11-slim Docker image serves only the frozen JSON bundle via FastAPI and static HTML/CSS/JS; it does **not** load models or perform live inference.
 
-### 3. Run the API locally
+## API reference
 
-After `demo_bundle_v2/` exists:
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/health` | Service and bundle integrity metadata |
+| `GET` | `/api/products` | Product catalog |
+| `GET` | `/api/products/{product_id}/report` | Cohort summary and product brief |
+| `GET` | `/api/products/{product_id}/findings` | Ranked findings |
+| `GET` | `/api/products/{product_id}/findings/{finding_id}/evidence` | Source quotations and review references |
+| `GET` | `/api/products/{product_id}/signals` | Verified but unmapped observations |
+| `POST` | `/api/compare` | Equal-cohort, aligned product comparison |
+| `GET` | `/api/methodology` | Scope and limitations |
 
-```bash
-python -m unittest discover -s tests -p 'test_api.py' -v
-uvicorn app.main:app --host 0.0.0.0 --port 8000
-```
-
-Open:
-
-- Dashboard: <http://localhost:8000/>
-- Interactive API documentation: <http://localhost:8000/docs>
-- Health check: <http://localhost:8000/health>
-
-To serve a bundle from another location, set `REVIEWLENS_BUNDLE_DIR` to that
-directory before starting Uvicorn.
-
-### 4. Run with Docker
-
-The Docker image packages only the small, hash-verified v2 serving bundle. Build
-and run it with:
-
-```bash
-docker build -t reviewlens .
-docker run --rm -p 8000:8000 reviewlens
-```
-
-In another terminal, smoke-test the running container:
+Example:
 
 ```bash
 curl http://localhost:8000/health
 curl http://localhost:8000/api/products
 curl -X POST http://localhost:8000/api/compare \
   -H 'Content-Type: application/json' \
-  -d '{
-    "left_product_id": "acer_aspire5",
-    "right_product_id": "dell_inspiron_b077xx31vl"
-  }'
+  -d '{"left_product_id":"acer_aspire5","right_product_id":"apple_macbook_air_b0b4f9h4df"}'
 ```
 
-The health response should report `featured_laptops_v2` and
-`"product_count":12`; the comparison should report
-`"cohort_size_per_product":20`.
-
-The container is the serving layer only; model inference remains an offline
-precomputation step. The image should be built and smoke-tested on the target
-Docker installation before submission.
-
-## API
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `GET` | `/health` | Service and bundle integrity metadata |
-| `GET` | `/api/products` | Featured product catalog |
-| `GET` | `/api/products/{product_id}/report` | Product sample, coverage, and brief |
-| `GET` | `/api/products/{product_id}/findings` | Ranked evidence-backed findings |
-| `GET` | `/api/products/{product_id}/findings/{finding_id}/evidence` | Exact supporting quotes |
-| `GET` | `/api/products/{product_id}/signals` | Verified but intentionally unmapped signals |
-| `POST` | `/api/compare` | Equal-sample directional comparison |
-| `GET` | `/api/methodology` | Method and reporting limitations |
-
-Example comparison request:
-
-```bash
-curl -X POST http://localhost:8000/api/compare \
-  -H 'Content-Type: application/json' \
-  -d '{
-    "left_product_id": "acer_aspire5",
-    "right_product_id": "apple_macbook_air_b0b4f9h4df"
-  }'
-```
-
-## Data
-
-- **Layer 1 training/evaluation source:** SemEval 2014 Task 4 laptop aspect
-  sentiment data.
-- **Product-review source:** McAuley Lab Amazon Reviews 2023 Electronics data.
-- **Existing Acer source:** 189 cleaned Acer Aspire 5 reviews remain preserved.
-- **Catalog discovery:** 18,227,164 Electronics records were screened once to
-  locate suitable product families; this is not a claim that all records were
-  analyzed by the language models.
-- **Qualified local pool:** 549 reviews across the twelve featured families.
-- **Evidence-first display cohorts:** 300 deterministic, rating-aware reviews
-  (six products at 30 reviews and six at 20).
-- **Fair comparisons:** all 66 product pairs use equal frozen 20-review
-  prefixes.
-
-The transfer-product families were selected from bounded product catalogs with
-brand and operating-system diversity constraints. The data funnel is
-intentional: broad records support discovery, the qualified pool supports
-auditable product selection, and the smaller frozen cohorts keep local MLX
-inference reproducible and comparison-balanced. These samples are useful for a
-course demonstration, not for estimating market prevalence or customer
-population shares.
-
-## Evidence-first method
-
-1. **Prepare.** Product configs define the allowed ASIN family, source file,
-   selection seed, taxonomy, and isolated output directory.
-2. **Extract clues.** The existing fine-tuned Layer 1 analyzes body sentences.
-3. **Observe.** Layer 2 reads the title, full review, and Layer 1 clues and emits
-   atomic statements without assigning a business category.
-4. **Verify.** Deterministic checks locate the cited text exactly and reject
-   unsupported, ambiguous, or bundled observations.
-5. **Normalize.** Layer 2 chooses a frozen category/issue pair or abstains.
-   Deterministic boundary rules prevent common category shifts and preserve the
-   verified observation as the canonical claim.
-6. **Aggregate.** Mapped claims are merged at review level, then aggregated by
-   distinct supporting reviews. Unmapped claims stay visible as signals.
-7. **Freeze.** The demo builder exports only concise evidence and business
-   outputs. The API verifies schemas and file hashes before serving anything.
-
-Optional NLI is available as an advisory diagnostic through
-`requirements-nli.txt`; it never changes accepted findings.
-
-## Evaluation status
-
-The Evidence-first policy was frozen before a locked 15-review Acer internal
-validation cohort was run. On that small cohort, v1.5 improved strict
-finding-level precision over the v3 baseline (`23/30` versus `29/52`) but had
-lower end-to-end full-tuple recall (`25/60` versus `32/60`). The recorded
-decision is therefore a **precision-recall trade-off**, not an overall model
-win. Raw numerators and denominators are reported because the cohort is too
-small for significance or population-level claims.
-
-That evaluation does not establish accuracy for the eleven transfer products,
-or for the separate Acer display cohort. The interface labels these
-cases accordingly and presents comparisons as directional only.
-
-The immutable evaluation summary and its selection, run, and completion
-manifests are committed under [`docs/evaluation/`](docs/evaluation/). Raw
-reviews, model responses, weights, and local inference caches are deliberately
-excluded from the portable repository.
-
-## Reporting limitations
-
-- Findings describe fixed convenience samples, not all owners or the laptop
-  market.
-- Counts are numbers of distinct reviews, not causal estimates or defect rates.
-- Missing findings can reflect conservative abstention as well as absent issues.
-- Exact evidence proves that a review supports a statement; it does not prove
-  that the reviewer is representative or factually correct.
-- Product families can contain allowed child ASIN variants.
-- No transfer-product accuracy claim should be made without product-specific
-  annotation.
-- The demo is decision support. Product teams should inspect evidence before
-  taking action.
-
-## Repository map
+## Repository guide
 
 ```text
-app/                    FastAPI service and static product interface
-configs/catalogs/       Versioned catalog-collection contract
-configs/demo/           Frozen v1 and twelve-product v2 demo contracts
-configs/products/       Product-family definitions
-configs/taxonomies/     Frozen laptop business taxonomy
-data/                   Local-only SemEval and prepared Amazon review data
-docs/evaluation/        Frozen internal-validation summary and manifests
-noteboks/               Preserved historical analysis entry points
-reviewlens_ef/           Evidence-first, catalog, batch, and bundle modules
-tests/                  Deterministic unit and integration tests
-demo_bundle*/           Generated portable API data (after precomputation)
+app/                    FastAPI service, schemas and static interface
+configs/catalogs/       Review discovery contracts
+configs/demo/           Frozen product cohort and model configuration
+configs/products/       Allowed laptop families and ASINs
+configs/taxonomies/     Versioned business category and issue taxonomy
+reviewlens_ef/           Evidence-first extraction, checks, mapping, batch jobs
+noteboks/               Historical and unified analysis CLI (spelling preserved)
+demo_bundle_v2/          Shipped SHA-256-verified demo outputs (no weights)
+docs/evaluation/         Locked internal evaluation and manifests
+tests/                   Portable and data-dependent tests
 ```
 
-The directory name `noteboks/` is intentionally preserved for compatibility
-with the existing project and commands.
+## Guide for APAN 5560 graders
 
-## Course-project deliverables
+The course requires a project description and data, methodology, quantitative results, lessons, and individual contributions. The repository provides the implementation and evaluation artifacts; the **final report and three-slide presentation are submitted separately through the course platform**.
 
-The repository is structured for the required submission:
+| Grading topic | Fastest place to check |
+|---|---|
+| **Problem and data** | [Data scope](#data-scope-and-reproducibility) above; Final Report §1 |
+| **Approach** | [Evidence-first method](#method-evidence-first-category-second) above; Final Report §2 |
+| **Quantitative results** | [Key results](#key-quantitative-results) above; [`final_evaluation.json`](docs/evaluation/final_evaluation.json); Final Report §3 |
+| **Lessons learned** | [Trade-off interpretation](#key-quantitative-results) above; Final Report §4 |
+| **Individual contributions** | Final Report §5 |
+| **Runnable demo and code** | [Start here](#start-here--run-the-demo), [`app/`](app/), [`reviewlens_ef/`](reviewlens_ef/) |
 
-- organized Generative AI implementation with a reproducible evidence layer;
-- FastAPI endpoints and a user-facing product workflow;
-- a Docker serving image that does not require local model weights;
-- evaluation artifacts that expose the precision-recall trade-off; and
-- material for a nontechnical presentation centered on one defensible story:
-  **select a laptop, see the prioritized Voice-of-Customer findings, and trace
-  every conclusion back to customer evidence.**
+**Research conclusion:** Evidence-first improves finding-level precision and source support on the locked internal Acer cohort, while reducing full-tuple recall. The contribution is an **auditable, conservative decision-support workflow with an inspectable product interface**, not a claim that one model universally outperforms another.
 
-For the detailed historical Evidence-first experiments and evaluation commands,
-see [`EVIDENCE_FIRST.md`](EVIDENCE_FIRST.md).
+### Data and model references
+
+- SemEval 2014 Task 4: Pontiki et al. (2014), *Aspect Based Sentiment Analysis*.
+- Amazon Reviews 2023 Electronics: Hou et al. (2024), McAuley Lab dataset.
+- Models: [`Qwen3-1.7B-MLX-4bit`](https://huggingface.co/Qwen/Qwen3-1.7B-MLX-4bit) and [`Qwen3-4B-Instruct-2507-4bit`](https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit).
